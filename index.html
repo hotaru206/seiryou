@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>清涼クリニック 出退勤</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: #ffffff;
+  color: #111111;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.card {
+  width: 100%;
+  max-width: 480px;
+  padding: 40px 32px;
+  border: 2px solid #111111;
+  border-radius: 8px;
+}
+.clinic { font-size: 13px; color: #777777; margin-bottom: 6px; }
+.title { font-size: 22px; font-weight: bold; margin-bottom: 28px; }
+.divider { height: 2px; background: #111111; margin-bottom: 28px; }
+.btn {
+  display: block;
+  width: 100%;
+  padding: 24px 16px;
+  margin-bottom: 14px;
+  border: 2px solid #111111;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111111;
+  font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.1s, color 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active, .btn:hover { background: #111111; color: #ffffff; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 0; }
+.btn-grid .btn { padding: 28px 16px; font-size: 22px; margin-bottom: 0; }
+.clock { font-size: 44px; font-weight: bold; margin-bottom: 28px; color: #333333; letter-spacing: 0.04em; }
+.back {
+  display: block;
+  margin-top: 20px;
+  font-size: 14px;
+  color: #888888;
+  text-align: center;
+  cursor: pointer;
+  background: none;
+  border: none;
+  width: 100%;
+  font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+.loading { display: none; text-align: center; padding: 20px 0; font-size: 16px; color: #555555; }
+.result { display: none; text-align: center; padding: 20px 0; }
+.result-name { font-size: 24px; font-weight: bold; margin-bottom: 12px; }
+.result-type { font-size: 52px; font-weight: bold; margin-bottom: 12px; }
+.result-time { font-size: 28px; color: #444444; margin-bottom: 16px; }
+.result-msg { font-size: 14px; color: #888888; }
+.result.error .result-type { font-size: 28px; color: #cc0000; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+
+  <!-- 名前選択画面 -->
+  <div id="screen-name">
+    <div class="clinic">清涼クリニック 出退勤</div>
+    <div class="title">氏名を選択してください</div>
+    <div class="divider"></div>
+    <button class="btn" onclick="selectStaff('s1','前田麻更')">前田麻更</button>
+    <button class="btn" onclick="selectStaff('s2','前田ちさと')">前田ちさと</button>
+    <button class="btn" onclick="selectStaff('s3','前田澪花')">前田澪花</button>
+  </div>
+
+  <!-- 打刻種別画面 -->
+  <div id="screen-type" style="display:none;">
+    <div class="clinic">清涼クリニック 出退勤</div>
+    <div class="title" id="type-name"></div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="divider"></div>
+    <div class="btn-grid">
+      <button class="btn" onclick="stamp('出勤')">出勤</button>
+      <button class="btn" onclick="stamp('退勤')">退勤</button>
+      <button class="btn" onclick="stamp('外出')">外出</button>
+      <button class="btn" onclick="stamp('戻り')">戻り</button>
+    </div>
+    <button class="back" onclick="showName()">← 氏名選択に戻る</button>
+  </div>
+
+  <!-- 送信中 -->
+  <div id="screen-loading" class="loading" style="display:none;">
+    <div style="font-size:18px;">送信中...</div>
+  </div>
+
+  <!-- 完了画面 -->
+  <div id="screen-result" class="result" style="display:none;">
+    <div class="clinic">清涼クリニック 出退勤</div>
+    <div class="divider" style="margin-top:16px;"></div>
+    <div class="result-name" id="result-name"></div>
+    <div class="result-type" id="result-type"></div>
+    <div class="result-time" id="result-time"></div>
+    <div class="result-msg" id="result-msg">3秒後に戻ります</div>
+  </div>
+
+</div>
+
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyAopEYngqsTCk3zvV6NXtoCAvpdXKkKIFFWxK80E7mR8jEMoJrYQlBkU_JBbr8g9I/exec';
+var currentStaffId = '';
+var currentStaffName = '';
+var clockTimer = null;
+
+function show(screenId) {
+  var screens = ['screen-name','screen-type','screen-loading','screen-result'];
+  for (var i = 0; i < screens.length; i++) {
+    document.getElementById(screens[i]).style.display = 'none';
+  }
+  document.getElementById(screenId).style.display = 'block';
+}
+
+function showName() {
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  show('screen-name');
+}
+
+function selectStaff(id, name) {
+  currentStaffId = id;
+  currentStaffName = name;
+  document.getElementById('type-name').textContent = name;
+  show('screen-type');
+  updateClock();
+  clockTimer = setInterval(updateClock, 1000);
+}
+
+function updateClock() {
+  var n = new Date();
+  document.getElementById('clock').textContent =
+    String(n.getHours()).padStart(2,'0') + ':' +
+    String(n.getMinutes()).padStart(2,'0') + ':' +
+    String(n.getSeconds()).padStart(2,'0');
+}
+
+function stamp(type) {
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  show('screen-loading');
+
+  var url = GAS_URL
+    + '?action=stamp'
+    + '&staff=' + encodeURIComponent(currentStaffId)
+    + '&staffName=' + encodeURIComponent(currentStaffName)
+    + '&type=' + encodeURIComponent(type);
+
+  var img = new Image();
+  img.onload = function() { showResult(currentStaffName, type, true); };
+  img.onerror = function() { showResult(currentStaffName, type, true); };
+  img.src = url + '&t=' + Date.now();
+}
+
+function showResult(name, type, success) {
+  var now = new Date();
+  var timeStr =
+    String(now.getHours()).padStart(2,'0') + ':' +
+    String(now.getMinutes()).padStart(2,'0') + ':' +
+    String(now.getSeconds()).padStart(2,'0');
+
+  document.getElementById('result-name').textContent = name;
+  document.getElementById('result-type').textContent = type;
+  document.getElementById('result-time').textContent = timeStr;
+  document.getElementById('result-msg').textContent = '3秒後に戻ります';
+
+  var el = document.getElementById('screen-result');
+  el.classList.remove('error');
+  show('screen-result');
+
+  setTimeout(function() { showName(); }, 3000);
+}
+</script>
+</body>
+</html>
